@@ -1,26 +1,34 @@
+use std::collections::BTreeSet;
 use std::path::Path;
 
 // 通过常见的项目配置文件识别类型。同一个目录可以包含多种项目标记。
-pub fn detect_project(dir: &Path) -> Option<String> {
+pub fn detect_project(files: &BTreeSet<String>, has_git: bool) -> Option<String> {
     let markers = [
-        ("Cargo.toml", "Rust"),
+        ("cargo.toml", "Rust"),
         ("package.json", "JavaScript / TypeScript"),
         ("pyproject.toml", "Python"),
+        ("setup.py", "Python"),
         ("pom.xml", "Maven"),
         ("build.gradle", "Gradle"),
         ("build.gradle.kts", "Gradle"),
         ("go.mod", "Go"),
+        ("cmakelists.txt", "CMake"),
+        ("mix.exs", "Elixir"),
+        ("gemfile", "Ruby"),
     ];
 
     let mut kinds = Vec::new();
     for (file_name, kind) in markers {
-        if dir.join(file_name).is_file() && !kinds.contains(&kind) {
+        if files.contains(file_name) && !kinds.contains(&kind) {
             kinds.push(kind);
         }
     }
+    if files.iter().any(|name| name.ends_with(".sln")) {
+        kinds.push("Visual Studio");
+    }
 
     // Git 仓库可以没有上述配置文件，例如文档仓库或其他语言的项目。
-    if kinds.is_empty() && dir.join(".git").exists() {
+    if kinds.is_empty() && has_git {
         kinds.push("Git");
     }
 

@@ -28,9 +28,13 @@ fn main() -> Result<(), slint::PlatformError> {
             return;
         };
 
+        if window.get_scanning() {
+            return;
+        }
+
         let folder_text = window.get_target_folder();
-        let folder = folder_text.trim();
-        if folder.is_empty() {
+        let folder = folder_text.as_str();
+        if folder.trim().is_empty() {
             window.set_status_text("请输入或选择扫描目录。".into());
             return;
         }
@@ -56,10 +60,19 @@ fn main() -> Result<(), slint::PlatformError> {
                         };
                         let mut status =
                             format!("{root_status} 共找到 {} 个项目。", report.projects.len());
-                        if report.skipped_entries > 0 {
+                        if let Some(error) = report.errors.first() {
+                            use core::scanner::ScanErrorKind;
+                            let reason = match error.kind {
+                                ScanErrorKind::PermissionDenied => "权限不足",
+                                ScanErrorKind::NotFound => "路径不存在",
+                                ScanErrorKind::Other => "读取失败",
+                            };
                             status.push_str(&format!(
-                                "有 {} 个条目无法读取。",
-                                report.skipped_entries
+                                "有 {} 个条目无法读取。首个错误：{}（{}：{}）",
+                                report.errors.len(),
+                                error.path.display(),
+                                reason,
+                                error.message
                             ));
                         }
 
