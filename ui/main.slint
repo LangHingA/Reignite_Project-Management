@@ -1,53 +1,173 @@
-import { Button, LineEdit, ListView } from "std-widgets.slint";
+import { Button, LineEdit, ListView, Palette } from "std-widgets.slint";
 
-// 主窗口与界面入口
+// Rust 把项目名称、类型、语言和路径传给界面。
+export struct ProjectRow {
+    name: string,
+    kind: string,
+    languages: string,
+    path: string,
+}
 
-export component MainWindow inherits Window {  // 定义并导出一个名为 MainWindow 的窗口组件
-    callback select-folder-clicked();  // 声明选择文件夹按钮的回调
-    width: 900px;
-    height: 600px;
+export component MainWindow inherits Window {
     title: "Reignite Project Management";
-    in property <string> status-text: "等待操作...";  // 定义状态文字属性
-    in-out property <string> target-folder: "";  // 保存目标文件夹路径
-    in property <[string]> scanned-files: [];  // 保存扫描到的文件路径
+    preferred-width: 960px;
+    preferred-height: 640px;
+    min-width: 580px;
+    min-height: 410px;
+    background: #191715;
 
-    Rectangle {  // 创建一个矩形区域作为窗口背景
-        background: #1e1e1e;
+    // 标准按钮和输入框使用深色样式，并保留键盘操作和焦点提示。
+    init => { Palette.color-scheme = ColorScheme.dark; }
 
-        VerticalLayout {  // 让内部元素从上到下排列
-            padding: 40px;  // 设置内容与布局边界之间的内边距
-            spacing: 12px;  // 设置相邻元素之间的间距
+    callback select-folder();
+    callback scan-folder();
+    in-out property <string> target-folder: "";
+    in property <string> status-text: "";
+    in property <bool> scanning: false;
+    in property <[ProjectRow]> projects: [];
 
-            HorizontalLayout {  // 将输入框和按钮水平排列
-                spacing: 8px;
+    VerticalLayout {
+        padding: 28px;
+        spacing: 18px;
 
-                LineEdit {
-                    text <=> target-folder;
-                    placeholder-text: "目标文件夹路径";
-                    width: 600px;
+        // 标题和扫描表单占用固定空间，结果区域随窗口伸缩。
+        Text {
+            text: "Reignite";
+            color: #f7efe6;
+            font-size: 36px;
+            font-weight: 700;
+        }
+
+        Rectangle {
+            background: #24211e;
+            border-color: #423932;
+            border-width: 1px;
+            border-radius: 10px;
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 9px;
+
+                Text {
+                    text: "扫描目录";
+                    color: #f7efe6;
+                    font-weight: 600;
                 }
 
-                Button {
-                    text: "选择文件夹";
-                    clicked => { root.select-folder-clicked(); }
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    // 路径双向绑定，手动输入和系统文件夹选择共用同一个值。
+                    LineEdit {
+                        text <=> root.target-folder;
+                        placeholder-text: "输入本地文件夹路径";
+                        horizontal-stretch: 1;
+                        min-height: 36px;
+                        enabled: !root.scanning;
+                        accepted => { root.scan-folder(); }
+                    }
+
+                    Button {
+                        text: "选择文件夹";
+                        enabled: !root.scanning;
+                        clicked => { root.select-folder(); }
+                    }
+
+                    Button {
+                        text: root.scanning ? "扫描中…" : "扫描";
+                        min-width: 84px;
+                        primary: true;
+                        enabled: !root.scanning;
+                        clicked => { root.scan-folder(); }
+                    }
                 }
             }
+        }
+
+        VerticalLayout {
+            spacing: 10px;
+            vertical-stretch: 1;
 
             Text {
-                text: status-text;  // 将文字绑定到状态属性
-                color: #66cc99;
-                font-size: 16px;
+                text: "项目列表";
+                color: #f7efe6;
+                font-size: 18px;
+                font-weight: 600;
             }
 
-            ListView {
-                for file in scanned-files: Text {
-                    text: file;
-                    color: #dddddd;
-                    font-size: 14px;
+            Rectangle {
+                background: #201d1b;
+                border-color: #423932;
+                border-width: 1px;
+                border-radius: 10px;
+                vertical-stretch: 1;
+
+                VerticalLayout {
+                    padding: 12px;
+
+                    // 空列表时在结果区显示引导或扫描状态。
+                    if root.projects.length == 0: Text {
+                        text: root.status-text == "" ? "选择文件夹或输入路径，开始扫描。" : root.status-text;
+                        color: #c7b6a7;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+
+                    if root.projects.length > 0: ListView {
+                        for project in root.projects: Rectangle {
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 6px;
+
+                                HorizontalLayout {
+                                    spacing: 12px;
+
+                                    Text {
+                                        text: project.name;
+                                        color: #f7efe6;
+                                        font-size: 17px;
+                                        font-weight: 600;
+                                        horizontal-stretch: 1;
+                                        wrap: char-wrap;
+                                    }
+
+                                    Text {
+                                        text: project.kind;
+                                        color: #ffb174;
+                                        vertical-alignment: top;
+                                    }
+                                }
+
+                                Text {
+                                    text: "语言 · " + project.languages;
+                                    color: #e2cfc0;
+                                    wrap: word-wrap;
+                                }
+
+                                Text {
+                                    text: project.path;
+                                    color: #b9ab9e;
+                                    font-size: 13px;
+                                    wrap: char-wrap;
+                                }
+
+                                Rectangle {
+                                    height: 1px;
+                                    background: #423932;
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
+            // 有结果时仍显示根目录判定和扫描统计。
+            if root.projects.length > 0: Text {
+                text: root.status-text;
+                color: #c7b6a7;
+                wrap: word-wrap;
+            }
         }
     }
-
 }
